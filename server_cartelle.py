@@ -1,12 +1,13 @@
 # -*- coding: utf-8 -*-
 """Server delle cartelle sui telefoni. 📱
-I giocatori inquadrano il CODICE QR (o aprono l'indirizzo del PC, stessa rete WiFi),
-SCELGONO una o PIÙ cartelle e queste si illuminano DA SOLE quando il banditore
-chiama i numeri, avvisando AMBO, TERNO, QUATERNA, CINQUINA e TOMBOLA (con il premio in euro, se impostato).
+Il giocatore inquadra il CODICE QR (o apre l'indirizzo del PC, stessa rete WiFi),
+scrive il SUO NOME, SCEGLIE una o PIÙ cartelle; queste si illuminano DA SOLE
+quando il banditore chiama i numeri, avvisando AMBO, TERNO, QUATERNA, CINQUINA
+e TOMBOLA (con il premio in euro, se impostato). Il banditore annuncia chi vince.
 Usa solo librerie standard di Python."""
-import socket, threading, json
+import socket, threading, json, html
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from urllib.parse import urlparse
+from urllib.parse import urlparse, parse_qs, quote
 import cartelle as cart_mod
 
 
@@ -33,7 +34,8 @@ def _porta_libera(preferite=(8080, 8090, 8000, 8888, 5000)):
 
 
 def livello_cartella(grid, estratti):
-    """Miglior premio di una cartella: 0=niente,2=ambo,3=terno,4=quaterna,5=cinquina,15=tombola."""
+    """Miglior premio di una cartella: 0,2=ambo,3=terno,4=quaterna,5=cinquina,15=tombola.
+    Ambo/terno/quaterna/cinquina si contano SULLA STESSA RIGA."""
     est = set(estratti)
     tot = 0
     best = 0
@@ -49,17 +51,18 @@ def livello_cartella(grid, estratti):
 
 
 def calcola_premi(srv):
-    """Premi raggiunti dalle cartelle IN GIOCO (scelte dai telefoni)."""
+    """Per ogni premio, il NOME del primo giocatore che l'ha fatto (o None).
+    Le cartelle in gioco sono quelle scelte dai telefoni."""
     est = list(getattr(srv.tombola, "estratti", []))
-    res = {"ambo": False, "terno": False, "quaterna": False, "cinquina": False, "tombola": False}
+    res = {"ambo": None, "terno": None, "quaterna": None, "cinquina": None, "tombola": None}
+    soglie = [(2, "ambo"), (3, "terno"), (4, "quaterna"), (5, "cinquina"), (15, "tombola")]
     for idx in list(srv.claimed):
         if 1 <= idx <= len(srv.pool):
             lv = livello_cartella(srv.pool[idx - 1], est)
-            if lv >= 2: res["ambo"] = True
-            if lv >= 3: res["terno"] = True
-            if lv >= 4: res["quaterna"] = True
-            if lv >= 5: res["cinquina"] = True
-            if lv >= 15: res["tombola"] = True
+            nome = srv.giocatori.get(idx) or "un giocatore"
+            for soglia, chiave in soglie:
+                if lv >= soglia and res[chiave] is None:
+                    res[chiave] = nome
     return res
 
 
@@ -74,7 +77,27 @@ def _parse_ids(testo, n):
     return ids
 
 
-def _pagina_scelta(n):
+def _pagina_nome():
+    return '''<!DOCTYPE html><html lang="it"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Tombola Parlante</title><style>
+  body{font-family:Arial,sans-serif;background:#0d1b3e;color:#fff;margin:0;padding:24px;text-align:center}
+  h1{color:#ffcc00;font-size:30px;margin:20px 0 8px}
+  p{color:#8fa0c8;font-size:17px}
+  input{width:100%;box-sizing:border-box;font-size:22px;padding:16px;border-radius:12px;border:none;margin:18px 0;text-align:center}
+  button{width:100%;background:#1db954;color:#fff;border:none;font-size:22px;font-weight:bold;padding:16px;border-radius:12px}
+</style></head><body>
+  <h1>🎱 Tombola Parlante</h1>
+  <p>Scrivi il tuo nome per giocare</p>
+  <form action="/scegli" method="get">
+    <input name="n" maxlength="20" placeholder="Il tuo nome" autofocus required>
+    <button type="submit">Entra</button>
+  </form>
+</body></html>'''
+
+
+def _pagina_scelta(n, nome):
+    nome_mostra = html.escape(nome) if nome else ""
     sezioni = ""
     for s in range(0, n, 6):
         serie_no = s // 6 + 1
@@ -86,7 +109,7 @@ def _pagina_scelta(n):
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Scegli le cartelle</title><style>
   body{{font-family:Arial,sans-serif;background:#0d1b3e;color:#fff;margin:0;padding:16px 16px 92px;text-align:center}}
-  h1{{color:#ffcc00;font-size:26px;margin:8px 0}}
+  h1{{color:#ffcc00;font-size:24px;margin:8px 0}}
   p{{color:#8fa0c8;font-size:16px}}
   .serie{{color:#3aa0ff;font-weight:bold;font-size:18px;text-align:left;margin:16px 4px 6px}}
   .griglia{{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}}
@@ -96,7 +119,7 @@ def _pagina_scelta(n):
   #gioca{{display:block;width:100%;background:#ffcc00;color:#0d1b3e;border:none;font-size:20px;font-weight:bold;padding:16px;border-radius:12px}}
   #gioca:disabled{{background:#555;color:#999}}
 </style></head><body>
-  <h1>🎱 Scegli le tue cartelle</h1>
+  <h1>🎱 Ciao {nome_mostra}!</h1>
   <p>Tocca una o più cartelle, poi premi GIOCA.</p>
   {sezioni}
   <div id="barra"><button id="gioca" disabled onclick="gioca()">GIOCA</button></div>
@@ -109,7 +132,7 @@ def _pagina_scelta(n):
     b.disabled=sel.size===0;
     b.textContent=sel.size? ('GIOCA con '+sel.size+' cartell'+(sel.size===1?'a':'e')) : 'GIOCA';
   }});
-  function gioca(){{ if(sel.size) location.href='/c/'+[...sel].join('-'); }}
+  function gioca(){{ if(sel.size) location.href='/c/'+[...sel].join('-')+location.search; }}
 </script></body></html>'''
 
 
@@ -126,7 +149,8 @@ def _blocco_cartella(idx, grid):
       <table>{righe}</table></div>'''
 
 
-def _pagina_cartelle(ids, pool):
+def _pagina_cartelle(ids, pool, nome):
+    nome_mostra = html.escape(nome) if nome else ""
     blocchi = "".join(_blocco_cartella(i, pool[i - 1]) for i in ids)
     return f'''<!DOCTYPE html><html lang="it"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
@@ -143,10 +167,10 @@ def _pagina_cartelle(ids, pool):
   td.uscito{{background:#ffcc00;color:#0d1b3e}}
   a.back{{display:inline-block;margin-top:10px;color:#3aa0ff;font-size:16px}}
 </style></head><body>
-  <h1>🎱 Le tue cartelle</h1>
+  <h1>🎱 Cartelle di {nome_mostra}</h1>
   <div id="conta">In attesa dei numeri...</div>
   {blocchi}
-  <a class="back" href="/">&larr; Cambia cartelle</a>
+  <a class="back" href="/">&larr; Cambia nome o cartelle</a>
 <script>
   const LIV={{2:'AMBO!',3:'TERNO!',4:'QUATERNA!',5:'CINQUINA!',15:'TOMBOLA!'}};
   const CHIAVE={{2:'ambo',3:'terno',4:'quaterna',5:'cinquina',15:'tombola'}};
@@ -185,8 +209,9 @@ class _Server(ThreadingHTTPServer):
         super().__init__(addr, _Handler)
         self.tombola = tombola
         self.pool = pool
-        self.claimed = set()
-        self.valori = {}   # premio -> stringa es. "5,00 €" (impostato dal montepremi)
+        self.claimed = set()        # indici cartelle in gioco
+        self.giocatori = {}         # indice cartella -> nome giocatore
+        self.valori = {}            # premio -> "X,XX €"
 
 
 class _Handler(BaseHTTPRequestHandler):
@@ -201,19 +226,32 @@ class _Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(dati)
 
+    def _nome(self, u):
+        q = parse_qs(u.query)
+        return (q.get("n", [""])[0] or "").strip()[:20]
+
     def do_GET(self):
         u = urlparse(self.path)
         pool = self.server.pool
         if u.path in ("/", ""):
-            self._invia(_pagina_scelta(len(pool)))
+            self._invia(_pagina_nome())
+        elif u.path == "/scegli":
+            nome = self._nome(u)
+            if not nome:
+                self._invia(_pagina_nome())
+            else:
+                self._invia(_pagina_scelta(len(pool), nome))
         elif u.path.startswith("/c/"):
+            nome = self._nome(u)
             ids = _parse_ids(u.path[3:], len(pool))
             if not ids:
                 self._invia("<h1>Cartella non trovata</h1>", codice=404)
                 return
             for i in ids:
                 self.server.claimed.add(i)
-            self._invia(_pagina_cartelle(ids, pool))
+                if nome:
+                    self.server.giocatori[i] = nome
+            self._invia(_pagina_cartelle(ids, pool, nome))
         elif u.path == "/api/estratti":
             est = list(getattr(self.server.tombola, "estratti", []))
             self._invia(json.dumps({"estratti": est, "valori": self.server.valori}),

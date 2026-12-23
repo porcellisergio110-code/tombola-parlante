@@ -307,19 +307,30 @@ class App:
                 for liv in ("ambo", "terno", "quaterna", "cinquina", "tombola"):
                     if premi.get(liv) and liv not in self._premi_fatti:
                         self._premi_fatti.add(liv)
-                        self._annuncia_premio(liv)
+                        self._annuncia_premio(liv, premi[liv])
         except Exception:
             pass
         if self._poller_on:
             self.root.after(1200, self._controlla_premi)
 
-    def _annuncia_premio(self, liv):
+    def _annuncia_premio(self, liv, nome=""):
         self.t.di(liv, self.NOMI_PREMI[liv] + "!")
         testo = self.NOMI_PREMI[liv].upper() + "!"
+        if nome:
+            testo += f"  {nome}"
         if self._montepremi.get(liv):
-            testo += f"  {self._montepremi[liv]}"
+            testo += f"  ({self._montepremi[liv]})"
         attuale = self.lbl_premi.cget("text")
         self.lbl_premi.config(text=(attuale + "   •   " + testo) if attuale else testo)
+        if liv == "tombola":
+            self._fine_tombola()
+
+    def _fine_tombola(self):
+        """Qualcuno ha fatto TOMBOLA: si smette di dare i numeri (la partita finisce)."""
+        self.ferma_auto()
+        self.btn_estrai.config(state="disabled", bg=GRIGIO)
+        self.lbl_num.config(text="✔")
+        self.lbl_smorfia.config(text="TOMBOLA! Partita finita. Premi Ricomincia per una nuova partita.")
 
     # ---- montepremi ----
     def montepremi(self):

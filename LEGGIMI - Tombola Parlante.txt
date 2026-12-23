@@ -53,7 +53,8 @@ Hai due modi per dare le cartelle ai giocatori:
    - Premi "Cartelle sui telefoni": compare un CODICE QR da inquadrare
      (es. http://192.168.1.50:8080).
    - Ogni giocatore scrive quell'indirizzo nel browser del
-     telefono e SCEGLIE una o PIU' cartelle (ci sono 72 cartelle = 12 serie).
+     telefono scrive il SUO NOME e SCEGLIE una o PIU' cartelle (72 = 12 serie).
+   - Il banditore annuncia CHI vince. Alla TOMBOLA la partita finisce.
    - Le cartelle avvisano AMBO, TERNO, QUATERNA, CINQUINA, TOMBOLA.
    - Con MONTEPREMI dividi i soldi delle cartelle vendute tra i premi.
    - Quando chiami i numeri, le cartelle sui telefoni si
