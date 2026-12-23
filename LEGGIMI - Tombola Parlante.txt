@@ -16,6 +16,9 @@ COME SI AVVIA
 1) La prima volta: doppio clic su  INSTALLA TOMBOLA.bat
 2) Poi, per giocare: doppio clic su  AVVIA TOMBOLA.bat
 
+Se non hai Python, l'installatore lo scarica e installa DA SOLO
+(serve internet la prima volta).
+
 ** Su Mac / Linux **
 1) La prima volta: doppio clic su  INSTALLA TOMBOLA (Mac-Linux).command
 2) Poi, per giocare: doppio clic su  AVVIA TOMBOLA (Mac-Linux).command
