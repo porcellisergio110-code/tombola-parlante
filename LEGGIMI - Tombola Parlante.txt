@@ -1,0 +1,44 @@
+============================================
+   TOMBOLA PARLANTE  -  Istruzioni
+============================================
+
+Che cos'e:
+Il banditore della tombola che CHIAMA I NUMERI A VOCE.
+Estrae i numeri da 1 a 90, li dice ad alta voce con la
+Smorfia napoletana, li mostra GIGANTI sullo schermo e li
+segna sul tabellone. Funziona SENZA internet.
+
+--------------------------------------------
+COME SI AVVIA
+--------------------------------------------
+
+** Su Windows **
+1) La prima volta: doppio clic su  INSTALLA TOMBOLA.bat
+2) Poi, per giocare: doppio clic su  AVVIA TOMBOLA.bat
+
+** Su Mac / Linux **
+1) La prima volta: doppio clic su  INSTALLA TOMBOLA (Mac-Linux).command
+2) Poi, per giocare: doppio clic su  AVVIA TOMBOLA (Mac-Linux).command
+
+--------------------------------------------
+COME SI GIOCA
+--------------------------------------------
+- Premi il bottone verde ESTRAI (oppure la barra spaziatrice):
+  esce un numero, lo senti a voce e lo vedi gigante.
+- RIPETI: risente l'ultimo numero uscito.
+- VOCE SI/NO: accende o spegne la voce.
+- AUTOMATICO: la tombola estrae i numeri DA SOLA a intervalli.
+  Premi di nuovo (FERMA) per fermarla.
+- VELOCITA: cambia il ritmo automatico (Lenta / Media / Veloce).
+- RICOMINCIA: azzera tutto per una nuova partita.
+- Il TABELLONE a destra si colora d'oro sui numeri usciti.
+
+--------------------------------------------
+LA VOCE
+--------------------------------------------
+Usa la voce del tuo computer. Se non la senti:
+- Windows: di solito c'e gia' la voce italiana "Elsa".
+- Mac: di solito c'e la voce "Alice".
+- Linux: serve "espeak" (sudo apt install espeak).
+
+Buona tombola! 🎱
