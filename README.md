@@ -11,7 +11,9 @@ Il banditore della tombola che **chiama i numeri a voce**. Estrae i numeri da 1 
 - 🎭 **Smorfia napoletana**: ogni numero con il suo nome della tradizione
 - 🗂️ **Tabellone**: si colora sui numeri già usciti
 - 💻 **Windows, Mac e Linux**
-- 📶 **Nessuna connessione** necessaria
+- 🖨️ **Cartelle da stampare** per i giocatori (numeri grandi)
+- 📱 **Cartelle sui telefoni** via WiFi: ogni giocatore sceglie la sua cartella (72 cartelle, 12 serie) e si illumina da sola quando chiami i numeri (avvisa Cinquina e Tombola)
+- 📶 **Nessuna connessione** necessaria per giocare da soli
 
 ## Come si avvia
 
@@ -29,6 +31,9 @@ Il banditore della tombola che **chiama i numeri a voce**. Estrae i numeri da 1 
 - **Ripeti**: risente l'ultimo numero
 - **Voce SÌ/NO**: accende o spegne la voce
 - **Ricomincia**: nuova partita
+
+## Manuale
+Guida completa (installazione e gioco): **MANUALE Tombola Parlante.pdf**
 
 ## Licenza
 Uso personale e familiare. Vedi `LICENZA.txt`.

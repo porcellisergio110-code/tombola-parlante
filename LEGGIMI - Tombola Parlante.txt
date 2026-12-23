@@ -34,6 +34,27 @@ COME SI GIOCA
 - Il TABELLONE a destra si colora d'oro sui numeri usciti.
 
 --------------------------------------------
+LE CARTELLE DEI GIOCATORI
+--------------------------------------------
+Hai due modi per dare le cartelle ai giocatori:
+
+1) STAMPARE le cartelle (su carta)
+   - Premi "Stampa cartelle", scegli quante ne vuoi,
+     si apre il browser e premi Stampa (Ctrl+P / Cmd+P).
+     Le cartelle sono a SERIE da 6 (come la tombola vera):
+     ogni serie ha tutti i 90 numeri. Ogni foglio = 2 cartelle da ritagliare.
+
+2) CARTELLE SUI TELEFONI (senza stampare)
+   - I telefoni devono stare sulla STESSA rete WiFi del PC
+     (o sul tuo hotspot).
+   - Premi "Cartelle sui telefoni": compare un indirizzo
+     (es. http://192.168.1.50:8080).
+   - Ogni giocatore scrive quell'indirizzo nel browser del
+     telefono e SCEGLIE la sua cartella (ci sono 72 cartelle = 12 serie).
+   - Quando chiami i numeri, le cartelle sui telefoni si
+     illuminano DA SOLE e avvisano "CINQUINA!" e "TOMBOLA!".
+
+--------------------------------------------
 LA VOCE
 --------------------------------------------
 Le voci che dicono i numeri sono GIA' INCLUSE nel programma
@@ -42,4 +63,7 @@ serve internet. Il programma le riproduce da solo a ogni numero.
 (Se per qualche motivo mancassero, prova a usare anche la voce
 del computer.)
 
-Buona tombola! 🎱
+Per la guida completa (installazione e come si gioca) apri il file:
+"MANUALE Tombola Parlante.pdf".
+
+Buona tombola!

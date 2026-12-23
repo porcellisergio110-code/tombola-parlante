@@ -3,6 +3,7 @@
 Si avvia da "AVVIA TOMBOLA.bat" (Windows) o "AVVIA TOMBOLA (Mac-Linux).command"."""
 import tkinter as tk
 from tkinter import font as tkfont
+from tkinter import simpledialog, messagebox
 from tombola import Tombola
 
 # --- colori (alto contrasto, stile festa) ---
@@ -93,6 +94,21 @@ class App:
                                  activebackground="#39508a", activeforeground=BIANCO,
                                  relief="flat", height=2, cursor="hand2")
         self.btn_vel.pack(side="left", fill="x", expand=True, padx=(6, 0))
+
+        # fila CARTELLE (stampa / telefoni)
+        fila3 = tk.Frame(sinistra, bg=SFONDO)
+        fila3.pack(fill="x", padx=30, pady=(10, 0))
+        self.btn_stampa = tk.Button(fila3, text="🖨  Stampa cartelle", command=self.stampa_cartelle,
+                                    bg=AZZURRO, fg=BIANCO, font=self.f_btn2,
+                                    activebackground="#2a7fd0", activeforeground=BIANCO,
+                                    relief="flat", height=2, cursor="hand2")
+        self.btn_stampa.pack(side="left", fill="x", expand=True, padx=(0, 6))
+        self.btn_tel = tk.Button(fila3, text="📱  Cartelle sui telefoni", command=self.telefoni,
+                                 bg=VERDE, fg=BIANCO, font=self.f_btn2,
+                                 activebackground="#17a44a", activeforeground=BIANCO,
+                                 relief="flat", height=2, cursor="hand2")
+        self.btn_tel.pack(side="left", fill="x", expand=True, padx=(6, 0))
+        self._server = None
 
         self.lbl_info = tk.Label(sinistra, text="Numeri usciti: 0 / 90",
                                  bg=SFONDO, fg=GRIGIO_TXT, font=self.f_info)
@@ -194,6 +210,44 @@ class App:
         giro = {8000: (5000, "Media"), 5000: (3000, "Veloce"), 3000: (8000, "Lenta")}
         self.intervallo, nome = giro.get(self.intervallo, (5000, "Media"))
         self.btn_vel.config(text=f"⏱  Velocità: {nome}")
+
+    # ---- cartelle da stampare ----
+    def stampa_cartelle(self):
+        n = simpledialog.askinteger("Cartelle da stampare",
+                                    "Quante cartelle vuoi stampare?\n(a gruppi di 6, come la tombola tradizionale)",
+                                    initialvalue=6, minvalue=6, maxvalue=120, parent=self.root)
+        if not n:
+            return
+        try:
+            import cartelle
+            n_serie = (n + 5) // 6          # arrotonda a serie da 6
+            percorso = cartelle.crea_html(n_serie)
+            n = n_serie * 6
+            cartelle.apri(percorso)
+            messagebox.showinfo("Cartelle pronte",
+                                f"Ho creato {n} cartelle. Si apre il browser: premi Stampa (Ctrl+P).",
+                                parent=self.root)
+        except Exception as e:
+            messagebox.showerror("Errore", f"Non riesco a creare le cartelle:\n{e}", parent=self.root)
+
+    # ---- cartelle sui telefoni (WiFi) ----
+    def telefoni(self):
+        try:
+            if self._server is None:
+                import server_cartelle
+                url, porta, srv = server_cartelle.avvia(self.t, n_serie=12)  # 72 cartelle
+                self._server = (url, srv)
+            url = self._server[0]
+            messagebox.showinfo(
+                "Cartelle sui telefoni 📱",
+                "I telefoni devono essere sulla STESSA rete WiFi del PC (o del tuo hotspot).\n\n"
+                "Sul telefono apri il browser e scrivi questo indirizzo:\n\n"
+                f"        {url}\n\n"
+                "Poi ogni giocatore sceglie la sua cartella: si illumina da sola\n"
+                "quando chiami i numeri!",
+                parent=self.root)
+        except Exception as e:
+            messagebox.showerror("Errore", f"Non riesco ad avviare il collegamento:\n{e}", parent=self.root)
 
 
 if __name__ == "__main__":
