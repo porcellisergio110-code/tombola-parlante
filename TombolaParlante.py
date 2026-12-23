@@ -24,6 +24,14 @@ class App:
         self.auto = False            # estrazione automatica attiva?
         self.intervallo = 5000       # millisecondi fra un numero e l'altro
         self._job = None             # id del timer
+        self._srv = None             # server dei telefoni
+        self._poller_on = False      # controllo premi attivo?
+        self._premi_fatti = set()    # premi gia' annunciati in questa partita
+        self._montepremi = {}        # premio -> "X,XX €"
+        # come dividere i soldi raccolti (in percentuale)
+        self.PCT = {"ambo": 10, "terno": 15, "quaterna": 20, "cinquina": 25, "tombola": 30}
+        self.NOMI_PREMI = {"ambo": "Ambo", "terno": "Terno", "quaterna": "Quaterna",
+                           "cinquina": "Cinquina", "tombola": "Tombola"}
         root.title("TOMBOLA PARLANTE")
         root.configure(bg=SFONDO)
         root.geometry("1100x760")
@@ -110,6 +118,19 @@ class App:
         self.btn_tel.pack(side="left", fill="x", expand=True, padx=(6, 0))
         self._server = None
 
+        # fila MONTEPREMI
+        fila4 = tk.Frame(sinistra, bg=SFONDO)
+        fila4.pack(fill="x", padx=30, pady=(10, 0))
+        self.btn_montepremi = tk.Button(fila4, text="💰  Montepremi", command=self.montepremi,
+                                        bg=GRIGIO, fg=BIANCO, font=self.f_btn2,
+                                        activebackground="#39508a", activeforeground=BIANCO,
+                                        relief="flat", height=2, cursor="hand2")
+        self.btn_montepremi.pack(fill="x")
+        # riga premi vinti
+        self.lbl_premi = tk.Label(sinistra, text="", bg=SFONDO, fg=VERDE,
+                                  font=self.f_btn2, wraplength=520, justify="center")
+        self.lbl_premi.pack(pady=(8, 0))
+
         self.lbl_info = tk.Label(sinistra, text="Numeri usciti: 0 / 90",
                                  bg=SFONDO, fg=GRIGIO_TXT, font=self.f_info)
         self.lbl_info.pack(pady=(12, 0))
@@ -169,6 +190,8 @@ class App:
         self.lbl_smorfia.config(text="Premi ESTRAI per cominciare")
         self.lbl_info.config(text="Numeri usciti: 0 / 90")
         self.btn_estrai.config(state="normal", bg=VERDE)
+        self._premi_fatti = set()
+        self.lbl_premi.config(text="")
         self.t.di("ricomincia", "Si ricomincia!")
 
     def toggle_voce(self):
@@ -230,24 +253,99 @@ class App:
         except Exception as e:
             messagebox.showerror("Errore", f"Non riesco a creare le cartelle:\n{e}", parent=self.root)
 
-    # ---- cartelle sui telefoni (WiFi) ----
+    # ---- cartelle sui telefoni (WiFi, con QR) ----
     def telefoni(self):
         try:
             if self._server is None:
                 import server_cartelle
                 url, porta, srv = server_cartelle.avvia(self.t, n_serie=12)  # 72 cartelle
                 self._server = (url, srv)
-            url = self._server[0]
-            messagebox.showinfo(
-                "Cartelle sui telefoni 📱",
-                "I telefoni devono essere sulla STESSA rete WiFi del PC (o del tuo hotspot).\n\n"
-                "Sul telefono apri il browser e scrivi questo indirizzo:\n\n"
-                f"        {url}\n\n"
-                "Poi ogni giocatore sceglie la sua cartella: si illumina da sola\n"
-                "quando chiami i numeri!",
-                parent=self.root)
+                self._srv = srv
+                if self._montepremi:
+                    srv.valori = dict(self._montepremi)
+                if not self._poller_on:
+                    self._poller_on = True
+                    self.root.after(1200, self._controlla_premi)
+            self._finestra_qr(self._server[0])
         except Exception as e:
             messagebox.showerror("Errore", f"Non riesco ad avviare il collegamento:\n{e}", parent=self.root)
+
+    def _finestra_qr(self, url):
+        win = tk.Toplevel(self.root)
+        win.title("Collega i telefoni")
+        win.configure(bg=BIANCO)
+        tk.Label(win, text="📷  Inquadra il codice col telefono", bg=BIANCO, fg=SFONDO,
+                 font=self.f_btn2).pack(pady=(14, 8))
+        try:
+            import qrcode
+            qr = qrcode.QRCode(border=2)
+            qr.add_data(url)
+            qr.make()
+            m = qr.get_matrix()
+            n = len(m)
+            cell = 8
+            cv = tk.Canvas(win, width=n * cell, height=n * cell, bg=BIANCO, highlightthickness=0)
+            cv.pack(padx=24)
+            for y, row in enumerate(m):
+                for x, v in enumerate(row):
+                    if v:
+                        cv.create_rectangle(x * cell, y * cell, (x + 1) * cell, (y + 1) * cell,
+                                            fill="black", outline="black")
+        except Exception:
+            tk.Label(win, text="(codice QR non disponibile)", bg=BIANCO, fg=GRIGIO_TXT).pack()
+        tk.Label(win, text=url, bg=BIANCO, fg=AZZURRO, font=self.f_info).pack(pady=(10, 4))
+        tk.Label(win, text="I telefoni devono essere sulla stessa rete WiFi del PC.\n"
+                           "Oppure scrivi questo indirizzo nel browser del telefono.",
+                 bg=BIANCO, fg=GRIGIO_TXT, font=self.f_info, justify="center").pack(pady=(0, 14), padx=16)
+
+    # ---- controllo premi (ambo/terno/quaterna/cinquina/tombola) ----
+    def _controlla_premi(self):
+        try:
+            if self._srv is not None:
+                import server_cartelle
+                premi = server_cartelle.calcola_premi(self._srv)
+                for liv in ("ambo", "terno", "quaterna", "cinquina", "tombola"):
+                    if premi.get(liv) and liv not in self._premi_fatti:
+                        self._premi_fatti.add(liv)
+                        self._annuncia_premio(liv)
+        except Exception:
+            pass
+        if self._poller_on:
+            self.root.after(1200, self._controlla_premi)
+
+    def _annuncia_premio(self, liv):
+        self.t.di(liv, self.NOMI_PREMI[liv] + "!")
+        testo = self.NOMI_PREMI[liv].upper() + "!"
+        if self._montepremi.get(liv):
+            testo += f"  {self._montepremi[liv]}"
+        attuale = self.lbl_premi.cget("text")
+        self.lbl_premi.config(text=(attuale + "   •   " + testo) if attuale else testo)
+
+    # ---- montepremi ----
+    def montepremi(self):
+        pre = len(self._srv.claimed) if self._srv else 6
+        n = simpledialog.askinteger("Montepremi",
+                                    "Quante cartelle sono state vendute?",
+                                    initialvalue=max(1, pre), minvalue=1, maxvalue=5000, parent=self.root)
+        if not n:
+            return
+        prezzo = simpledialog.askfloat("Montepremi",
+                                       "Prezzo di ogni cartella (in euro)?",
+                                       initialvalue=1.0, minvalue=0.1, maxvalue=1000, parent=self.root)
+        if not prezzo:
+            return
+        totale = n * prezzo
+        self._montepremi = {k: f"{totale * self.PCT[k] / 100:.2f}".replace(".", ",") + " €"
+                            for k in self.PCT}
+        if self._srv is not None:
+            self._srv.valori = dict(self._montepremi)
+        righe = "\n".join(f"  {self.NOMI_PREMI[k]}: {self._montepremi[k]}  ({self.PCT[k]}%)"
+                          for k in ("ambo", "terno", "quaterna", "cinquina", "tombola"))
+        messagebox.showinfo("Montepremi",
+                            f"Raccolti: {totale:.2f} € ({n} cartelle x {prezzo:.2f} €)\n\n"
+                            f"Premi:\n{righe}\n\n"
+                            "I premi compaiono sui telefoni quando si vince.",
+                            parent=self.root)
 
 
 if __name__ == "__main__":

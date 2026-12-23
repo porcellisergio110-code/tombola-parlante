@@ -34,7 +34,7 @@ fi
 
 echo "Installo i componenti per la voce..."
 python3 -m pip install --upgrade pip
-python3 -m pip install pyttsx3 pygame
+python3 -m pip install pyttsx3 pygame qrcode
 if [ "$(uname)" = "Linux" ]; then
   echo "Su Linux servono anche: sudo apt install python3-tk espeak-ng"
 fi

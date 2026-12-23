@@ -1,11 +1,12 @@
 # -*- coding: utf-8 -*-
 """Server delle cartelle sui telefoni. 📱
-I giocatori aprono nel browser del telefono l'indirizzo del PC (stesso WiFi/hotspot),
-SCELGONO la loro cartella e questa si illumina DA SOLA quando il banditore chiama i numeri.
-Usa solo librerie standard di Python (niente da installare)."""
-import socket, threading, json, html
+I giocatori inquadrano il CODICE QR (o aprono l'indirizzo del PC, stessa rete WiFi),
+SCELGONO una o PIÙ cartelle e queste si illuminano DA SOLE quando il banditore
+chiama i numeri, avvisando AMBO, TERNO, QUATERNA, CINQUINA e TOMBOLA (con il premio in euro, se impostato).
+Usa solo librerie standard di Python."""
+import socket, threading, json
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from urllib.parse import urlparse, parse_qs
+from urllib.parse import urlparse
 import cartelle as cart_mod
 
 
@@ -27,88 +28,151 @@ def _porta_libera(preferite=(8080, 8090, 8000, 8888, 5000)):
             s.bind(("0.0.0.0", p)); s.close(); return p
         except Exception:
             s.close()
-    # altrimenti una qualsiasi
     s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
     s.bind(("0.0.0.0", 0)); p = s.getsockname()[1]; s.close(); return p
 
 
+def livello_cartella(grid, estratti):
+    """Miglior premio di una cartella: 0=niente,2=ambo,3=terno,4=quaterna,5=cinquina,15=tombola."""
+    est = set(estratti)
+    tot = 0
+    best = 0
+    for r in range(3):
+        c = sum(1 for x in grid[r] if x is not None and x in est)
+        tot += c
+        best = max(best, c)
+    if tot == 15:
+        return 15
+    if best >= 5:
+        return 5
+    return best if best >= 2 else 0
+
+
+def calcola_premi(srv):
+    """Premi raggiunti dalle cartelle IN GIOCO (scelte dai telefoni)."""
+    est = list(getattr(srv.tombola, "estratti", []))
+    res = {"ambo": False, "terno": False, "quaterna": False, "cinquina": False, "tombola": False}
+    for idx in list(srv.claimed):
+        if 1 <= idx <= len(srv.pool):
+            lv = livello_cartella(srv.pool[idx - 1], est)
+            if lv >= 2: res["ambo"] = True
+            if lv >= 3: res["terno"] = True
+            if lv >= 4: res["quaterna"] = True
+            if lv >= 5: res["cinquina"] = True
+            if lv >= 15: res["tombola"] = True
+    return res
+
+
+def _parse_ids(testo, n):
+    ids = []
+    for pezzo in testo.replace(",", "-").split("-"):
+        pezzo = pezzo.strip()
+        if pezzo.isdigit():
+            k = int(pezzo)
+            if 1 <= k <= n and k not in ids:
+                ids.append(k)
+    return ids
+
+
 def _pagina_scelta(n):
-    # raggruppa in serie da 6
     sezioni = ""
     for s in range(0, n, 6):
         serie_no = s // 6 + 1
         bottoni = "".join(
-            f'<a class="scelta" href="/c/{i+1}">Cartella {i+1}</a>'
+            f'<div class="scelta" data-id="{i+1}">Cartella {i+1}</div>'
             for i in range(s, min(s + 6, n)))
         sezioni += f'<div class="serie">Serie {serie_no}</div><div class="griglia">{bottoni}</div>'
     return f'''<!DOCTYPE html><html lang="it"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Scegli la cartella</title><style>
-  body{{font-family:Arial,sans-serif;background:#0d1b3e;color:#fff;margin:0;padding:16px;text-align:center}}
-  h1{{color:#ffcc00;font-size:28px;margin:10px 0}}
-  p{{color:#8fa0c8;font-size:17px}}
-  .serie{{color:#3aa0ff;font-weight:bold;font-size:18px;text-align:left;margin:18px 4px 6px}}
+<title>Scegli le cartelle</title><style>
+  body{{font-family:Arial,sans-serif;background:#0d1b3e;color:#fff;margin:0;padding:16px 16px 92px;text-align:center}}
+  h1{{color:#ffcc00;font-size:26px;margin:8px 0}}
+  p{{color:#8fa0c8;font-size:16px}}
+  .serie{{color:#3aa0ff;font-weight:bold;font-size:18px;text-align:left;margin:16px 4px 6px}}
   .griglia{{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}}
-  .scelta{{display:block;background:#1db954;color:#fff;text-decoration:none;font-size:18px;
-           font-weight:bold;padding:18px 6px;border-radius:12px}}
-  .scelta:active{{background:#17a44a}}
+  .scelta{{background:#2a3a63;color:#fff;font-size:17px;font-weight:bold;padding:18px 6px;border-radius:12px;cursor:pointer;border:3px solid transparent}}
+  .scelta.sel{{background:#1db954;border-color:#ffcc00}}
+  #barra{{position:fixed;left:0;right:0;bottom:0;background:#0d1b3e;padding:12px;border-top:2px solid #3aa0ff}}
+  #gioca{{display:block;width:100%;background:#ffcc00;color:#0d1b3e;border:none;font-size:20px;font-weight:bold;padding:16px;border-radius:12px}}
+  #gioca:disabled{{background:#555;color:#999}}
 </style></head><body>
-  <h1>🎱 Scegli la tua cartella</h1>
-  <p>Tocca una cartella. Si illuminerà da sola quando escono i numeri!</p>
+  <h1>🎱 Scegli le tue cartelle</h1>
+  <p>Tocca una o più cartelle, poi premi GIOCA.</p>
   {sezioni}
-</body></html>'''
+  <div id="barra"><button id="gioca" disabled onclick="gioca()">GIOCA</button></div>
+<script>
+  const sel=new Set();
+  document.querySelectorAll('.scelta').forEach(d=>d.onclick=()=>{{
+    const id=d.dataset.id;
+    if(sel.has(id)){{sel.delete(id);d.classList.remove('sel');}} else {{sel.add(id);d.classList.add('sel');}}
+    const b=document.getElementById('gioca');
+    b.disabled=sel.size===0;
+    b.textContent=sel.size? ('GIOCA con '+sel.size+' cartell'+(sel.size===1?'a':'e')) : 'GIOCA';
+  }});
+  function gioca(){{ if(sel.size) location.href='/c/'+[...sel].join('-'); }}
+</script></body></html>'''
 
 
-def _pagina_cartella(idx, grid):
+def _blocco_cartella(idx, grid):
     righe = ""
     for r in range(3):
         celle = ""
         for c in range(9):
             v = grid[r][c]
-            if v is None:
-                celle += '<td class="vuota"></td>'
-            else:
-                celle += f'<td data-n="{v}">{v}</td>'
+            celle += '<td class="vuota"></td>' if v is None else f'<td data-n="{v}">{v}</td>'
         righe += f"<tr>{celle}</tr>"
+    return f'''<div class="cartella" data-idx="{idx}">
+      <div class="testa"><span>Cartella {idx}</span><span class="premio"></span></div>
+      <table>{righe}</table></div>'''
+
+
+def _pagina_cartelle(ids, pool):
+    blocchi = "".join(_blocco_cartella(i, pool[i - 1]) for i in ids)
     return f'''<!DOCTYPE html><html lang="it"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Cartella {idx}</title><style>
-  body{{font-family:Arial,sans-serif;background:#0d1b3e;color:#fff;margin:0;padding:8px;text-align:center}}
-  h1{{color:#ffcc00;font-size:22px;margin:8px 0}}
+<title>Le mie cartelle</title><style>
+  body{{font-family:Arial,sans-serif;background:#0d1b3e;color:#fff;margin:0;padding:8px 8px 24px;text-align:center}}
+  h1{{color:#ffcc00;font-size:20px;margin:6px 0}}
+  #conta{{color:#8fa0c8;font-size:14px;margin:4px}}
+  .cartella{{margin:10px 0 18px}}
+  .testa{{color:#3aa0ff;font-weight:bold;font-size:16px;margin:0 2px 4px;display:flex;justify-content:space-between}}
+  .premio{{color:#1db954}}
   table{{width:100%;border-collapse:collapse;table-layout:fixed}}
-  td{{border:2px solid #3aa0ff;height:17vw;font-size:7vw;font-weight:bold;color:#fff;text-align:center}}
+  td{{border:2px solid #3aa0ff;height:15vw;font-size:6.5vw;font-weight:bold;color:#fff;text-align:center}}
   td.vuota{{background:#17224a;border-color:#2a3a63}}
   td.uscito{{background:#ffcc00;color:#0d1b3e}}
-  #banner{{font-size:26px;font-weight:bold;color:#1db954;min-height:32px;margin:8px}}
-  #conta{{color:#8fa0c8;font-size:15px;margin-top:8px}}
-  a.back{{display:inline-block;margin-top:14px;color:#3aa0ff;font-size:16px}}
+  a.back{{display:inline-block;margin-top:10px;color:#3aa0ff;font-size:16px}}
 </style></head><body>
-  <h1>La tua cartella n. {idx}</h1>
-  <div id="banner"></div>
-  <table>{righe}</table>
+  <h1>🎱 Le tue cartelle</h1>
   <div id="conta">In attesa dei numeri...</div>
-  <a class="back" href="/">&larr; Cambia cartella</a>
+  {blocchi}
+  <a class="back" href="/">&larr; Cambia cartelle</a>
 <script>
-  const celle=[...document.querySelectorAll('td[data-n]')];
-  const mieiNum=celle.map(td=>parseInt(td.dataset.n));
+  const LIV={{2:'AMBO!',3:'TERNO!',4:'QUATERNA!',5:'CINQUINA!',15:'TOMBOLA!'}};
+  const CHIAVE={{2:'ambo',3:'terno',4:'quaterna',5:'cinquina',15:'tombola'}};
+  const stato={{}};
+  function parla(t){{ try{{ const u=new SpeechSynthesisUtterance(t); u.lang='it-IT'; speechSynthesis.speak(u);}}catch(e){{}} }}
   async function aggiorna(){{
-    try{{
-      const r=await fetch('/api/estratti',{{cache:'no-store'}}); const d=await r.json();
-      const usc=new Set(d.estratti);
-      let presi=0;
-      for(const td of celle){{const n=parseInt(td.dataset.n);
-        if(usc.has(n)){{td.classList.add('uscito');presi++;}}}}
-      document.getElementById('conta').textContent='Numeri usciti: '+d.estratti.length+' / 90  —  tuoi segnati: '+presi+' / 15';
-      // vincite: cinquina (riga da 5) e tombola (tutti e 15)
-      let cinquina=false;
-      for(let r=0;r<3;r++){{let c=0;for(let k=0;k<5;k++){{}}}}
+    let d;
+    try{{ d=await (await fetch('/api/estratti',{{cache:'no-store'}})).json(); }}catch(e){{ return; }}
+    const usc=new Set(d.estratti);
+    const val=d.valori||null;
+    document.getElementById('conta').textContent='Numeri usciti: '+d.estratti.length+' / 90';
+    document.querySelectorAll('.cartella').forEach(cart=>{{
+      const idx=cart.dataset.idx;
+      const celle=[...cart.querySelectorAll('td[data-n]')];
+      let tot=0,best=0;
       const righe=[celle.slice(0,5),celle.slice(5,10),celle.slice(10,15)];
-      for(const rg of righe){{if(rg.every(td=>td.classList.contains('uscito'))) cinquina=true;}}
-      const banner=document.getElementById('banner');
-      if(presi===15) banner.textContent='🎉 TOMBOLA! 🎉';
-      else if(cinquina) banner.textContent='✨ CINQUINA! ✨';
-      else banner.textContent='';
-    }}catch(e){{}}
+      for(const rg of righe){{ let c=0; for(const td of rg){{ if(usc.has(parseInt(td.dataset.n))){{td.classList.add('uscito');c++;tot++;}} }} best=Math.max(best,c); }}
+      let liv=0; if(tot===15) liv=15; else if(best>=5) liv=5; else if(best>=2) liv=best;
+      if(liv>(stato[idx]||0)){{
+        stato[idx]=liv;
+        let txt=LIV[liv]||'';
+        if(txt && val && val[CHIAVE[liv]]) txt+='  '+val[CHIAVE[liv]];
+        cart.querySelector('.premio').textContent=txt;
+        if(LIV[liv]) parla(LIV[liv]);
+      }}
+    }});
   }}
   aggiorna(); setInterval(aggiorna,1500);
 </script></body></html>'''
@@ -121,6 +185,8 @@ class _Server(ThreadingHTTPServer):
         super().__init__(addr, _Handler)
         self.tombola = tombola
         self.pool = pool
+        self.claimed = set()
+        self.valori = {}   # premio -> stringa es. "5,00 €" (impostato dal montepremi)
 
 
 class _Handler(BaseHTTPRequestHandler):
@@ -138,26 +204,26 @@ class _Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         u = urlparse(self.path)
         pool = self.server.pool
-        if u.path == "/" or u.path == "":
+        if u.path in ("/", ""):
             self._invia(_pagina_scelta(len(pool)))
         elif u.path.startswith("/c/"):
-            try:
-                idx = int(u.path.split("/c/")[1])
-            except Exception:
-                idx = 1
-            if 1 <= idx <= len(pool):
-                self._invia(_pagina_cartella(idx, pool[idx - 1]))
-            else:
+            ids = _parse_ids(u.path[3:], len(pool))
+            if not ids:
                 self._invia("<h1>Cartella non trovata</h1>", codice=404)
+                return
+            for i in ids:
+                self.server.claimed.add(i)
+            self._invia(_pagina_cartelle(ids, pool))
         elif u.path == "/api/estratti":
             est = list(getattr(self.server.tombola, "estratti", []))
-            self._invia(json.dumps({"estratti": est}), tipo="application/json")
+            self._invia(json.dumps({"estratti": est, "valori": self.server.valori}),
+                        tipo="application/json")
         else:
             self._invia("<h1>Pagina non trovata</h1>", codice=404)
 
 
 def avvia(tombola, n_serie=12):
-    """Avvia il server in un thread. Crea n_serie serie da 6 cartelle (default 12 = 72 cartelle).
+    """Avvia il server in un thread. n_serie serie da 6 cartelle (default 12 = 72).
     Restituisce (url, porta, server)."""
     pool = []
     for _ in range(n_serie):

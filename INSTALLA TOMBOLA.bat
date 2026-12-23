@@ -57,7 +57,7 @@ exit /b
 echo Python trovato. Installo i componenti per la voce...
 echo.
 %PYCMD% -m pip install --upgrade pip
-%PYCMD% -m pip install pyttsx3 pygame
+%PYCMD% -m pip install pyttsx3 pygame qrcode
 echo.
 echo ===============================================
 echo   FATTO! Ora avvia con AVVIA TOMBOLA.bat

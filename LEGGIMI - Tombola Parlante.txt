@@ -50,10 +50,12 @@ Hai due modi per dare le cartelle ai giocatori:
 2) CARTELLE SUI TELEFONI (senza stampare)
    - I telefoni devono stare sulla STESSA rete WiFi del PC
      (o sul tuo hotspot).
-   - Premi "Cartelle sui telefoni": compare un indirizzo
+   - Premi "Cartelle sui telefoni": compare un CODICE QR da inquadrare
      (es. http://192.168.1.50:8080).
    - Ogni giocatore scrive quell'indirizzo nel browser del
-     telefono e SCEGLIE la sua cartella (ci sono 72 cartelle = 12 serie).
+     telefono e SCEGLIE una o PIU' cartelle (ci sono 72 cartelle = 12 serie).
+   - Le cartelle avvisano AMBO, TERNO, QUATERNA, CINQUINA, TOMBOLA.
+   - Con MONTEPREMI dividi i soldi delle cartelle vendute tra i premi.
    - Quando chiami i numeri, le cartelle sui telefoni si
      illuminano DA SOLE e avvisano "CINQUINA!" e "TOMBOLA!".
 
