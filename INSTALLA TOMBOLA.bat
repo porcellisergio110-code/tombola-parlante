@@ -20,7 +20,7 @@ if errorlevel 1 (
 echo Python trovato. Installo i componenti per la voce...
 echo.
 python -m pip install --upgrade pip
-python -m pip install pyttsx3
+python -m pip install pyttsx3 pygame
 echo.
 echo ===============================================
 echo   FATTO! Ora puoi avviare con AVVIA TOMBOLA.bat

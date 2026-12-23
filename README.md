@@ -5,7 +5,7 @@ Il banditore della tombola che **chiama i numeri a voce**. Estrae i numeri da 1 
 ![Interfaccia di Tombola Parlante](tombola_schermata.png)
 
 ## Caratteristiche
-- 🔊 **Voce**: chiama ogni numero ad alta voce (voce del computer, offline)
+- 🔊 **Voce inclusa**: le voci che dicono i numeri sono già dentro al programma — funziona su Windows, Mac e Linux **senza internet**
 - ▶️ **Estrazione automatica**: estrae da sola a intervalli (velocità Lenta/Media/Veloce)
 - 🔢 **Numeri giganti**: si vedono da lontano, comodi per tutti
 - 🎭 **Smorfia napoletana**: ogni numero con il suo nome della tradizione

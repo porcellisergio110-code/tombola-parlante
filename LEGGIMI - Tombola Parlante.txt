@@ -36,9 +36,10 @@ COME SI GIOCA
 --------------------------------------------
 LA VOCE
 --------------------------------------------
-Usa la voce del tuo computer. Se non la senti:
-- Windows: di solito c'e gia' la voce italiana "Elsa".
-- Mac: di solito c'e la voce "Alice".
-- Linux: serve "espeak" (sudo apt install espeak).
+Le voci che dicono i numeri sono GIA' INCLUSE nel programma
+(cartella "voce"): funzionano su Windows, Mac e Linux e NON
+serve internet. Il programma le riproduce da solo a ogni numero.
+(Se per qualche motivo mancassero, prova a usare anche la voce
+del computer.)
 
 Buona tombola! 🎱

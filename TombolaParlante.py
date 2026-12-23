@@ -127,7 +127,7 @@ class App:
             self.lbl_num.config(text="✔")
             self.lbl_smorfia.config(text="Finito! Sono usciti tutti i 90 numeri.")
             self.btn_estrai.config(state="disabled", bg=GRIGIO)
-            self.t.parla("Tombola finita! Sono usciti tutti i numeri.")
+            self.t.di("fine", "Tombola! Sono usciti tutti i numeri.")
             return
         n, smorfia = ris
         self.lbl_num.config(text=str(n))
@@ -153,7 +153,7 @@ class App:
         self.lbl_smorfia.config(text="Premi ESTRAI per cominciare")
         self.lbl_info.config(text="Numeri usciti: 0 / 90")
         self.btn_estrai.config(state="normal", bg=VERDE)
-        self.t.parla("Si ricomincia!")
+        self.t.di("ricomincia", "Si ricomincia!")
 
     def toggle_voce(self):
         self.t.voce_attiva = not self.t.voce_attiva

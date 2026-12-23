@@ -3,7 +3,7 @@
 Estrae i numeri da 1 a 90, li dice ad alta voce (con la Smorfia napoletana) e li segna
 sul tabellone. Numeri GIGANTI, bottoni grandi, tutto OFFLINE: niente internet.
 Gira su Windows, Mac e Linux. La voce usa il sintetizzatore del computer (pyttsx3)."""
-import random, threading
+import random, threading, os, sys
 
 # --- Smorfia napoletana (tradizione popolare, versione per famiglie) ---
 SMORFIA = {
@@ -42,6 +42,10 @@ class Tombola:
         self.voce_attiva = True
         self._motore = None
         self._lock = threading.Lock()
+        # cartella con le voci già pronte (accanto a questo file)
+        base = os.path.dirname(os.path.abspath(__file__))
+        self._voce_dir = os.path.join(base, "voce")
+        self._mixer_ok = None   # None=non provato, True/False dopo il primo uso
 
     # -------- estrazione --------
     def estrai(self):
@@ -111,9 +115,51 @@ class Tombola:
                     self._motore = None
         threading.Thread(target=_dire, daemon=True).start()
 
+    # -------- voci già pronte (file audio nella cartella 'voce', offline) --------
+    def _init_mixer(self):
+        if self._mixer_ok is not None:
+            return self._mixer_ok
+        try:
+            import pygame
+            pygame.mixer.init()
+            self._mixer_ok = True
+        except Exception as e:
+            print(f"[tombola] audio pronto non disponibile: {e}")
+            self._mixer_ok = False
+        return self._mixer_ok
+
+    def _riproduci(self, nomefile):
+        """Prova a riprodurre un file dalla cartella 'voce'. True se riuscito."""
+        percorso = os.path.join(self._voce_dir, nomefile)
+        if not os.path.exists(percorso):
+            return False
+        if not self._init_mixer():
+            return False
+        def _play():
+            with self._lock:
+                try:
+                    import pygame
+                    pygame.mixer.music.load(percorso)
+                    pygame.mixer.music.play()
+                except Exception as e:
+                    print(f"[tombola] errore audio: {e}")
+        threading.Thread(target=_play, daemon=True).start()
+        return True
+
+    def di(self, nome, testo_ripiego):
+        """Dice una frase: prima prova la voce pronta 'voce/<nome>.mp3', poi il sintetizzatore."""
+        if not self.voce_attiva:
+            return
+        if not self._riproduci(f"{nome}.mp3"):
+            self.parla(testo_ripiego)
+
     def annuncia(self, n, smorfia):
-        """Dice il numero e la smorfia, es: 'ventisette ... il vaso da notte'."""
-        testo = str(n)
-        if smorfia:
-            testo += f".  {smorfia}"
-        self.parla(testo)
+        """Dice il numero e la smorfia. Usa la voce pronta 'voce/<n>.mp3' se c'e',
+        altrimenti il sintetizzatore del computer."""
+        if not self.voce_attiva:
+            return
+        if not self._riproduci(f"{n}.mp3"):
+            testo = str(n)
+            if smorfia:
+                testo += f".  {smorfia}"
+            self.parla(testo)

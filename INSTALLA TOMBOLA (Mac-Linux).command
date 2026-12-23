@@ -13,7 +13,7 @@ if ! command -v python3 >/dev/null 2>&1; then
 fi
 echo "Installo i componenti per la voce..."
 python3 -m pip install --upgrade pip
-python3 -m pip install pyttsx3
+python3 -m pip install pyttsx3 pygame
 if [ "$(uname)" = "Linux" ]; then
   echo "Su Linux servono anche: sudo apt install python3-tk espeak"
 fi
